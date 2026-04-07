@@ -863,7 +863,7 @@
         
         const StorageManager = {
             saveCart: function (cart) {
-                localStorage.setItem('wearopia_cart', JSON.stringify(cart));
+                if (window.CartAPI) window.CartAPI.saveAll(cart); else localStorage.setItem('wearopia_cart', JSON.stringify(cart));
             },
 
             loadCart: function () {

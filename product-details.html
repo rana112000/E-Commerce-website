@@ -9,6 +9,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
   <link rel="stylesheet" href="CSS/product-details.css">
+  <script src="./JavaScript/components.js" defer></script>
+<script src="JavaScript/product-details.js" defer></script>
+
 
   <style>
     :root {
@@ -257,7 +260,7 @@
 
 <body>
 
-    <div id="navbar-placeholder"></div>
+    <div id="navbar-container"></div>
 
 
   <!--breadcrumb-->
@@ -664,50 +667,7 @@
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="JavaScript/navbar-test.js"></script>
 
-  <script>
-    $('<link/>', {
-  rel: 'stylesheet',
-  type: 'text/css',
-  href: 'CSS/navbar.css'
-}).appendTo('head');
-
-    
-    $("#navbar-placeholder").load("navbar-test.html", function () {
-      initNavbar();
-      renderWishlist();
-    });
-
-    
-    function renderWishlist() {
-      let wishlist = JSON.parse(localStorage.getItem("wishlist")) || [];
-      const container = $("#wishlistItems");
-      container.empty();
-
-      if (wishlist.length === 0) {
-        container.html("<p class='text-center text-muted'>Your wishlist is empty 💔</p>");
-        return;
-      }
-
-      wishlist.forEach((item, index) => {
-        container.append(`
-          <div class="wishlist-item">
-            <h5>${item.name}</h5>
-            <button class="btn btn-sm btn-danger remove-item" data-index="${index}">
-              <i class="bi bi-trash"></i> Remove
-            </button>
-          </div>
-        `);
-      });
-
-      $(".remove-item").on("click", function () {
-        const index = $(this).data("index");
-        wishlist.splice(index, 1);
-        localStorage.setItem("wishlist", JSON.stringify(wishlist));
-        renderWishlist();
-        Swal.fire("Removed!", "Item removed from wishlist.", "success");
-      });
-    }
-  </script>
+  
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -716,31 +676,8 @@
   
   <script>
     
-    const StorageManager = {
-      saveCart: function (cart) {
-        localStorage.setItem('wearopia_cart', JSON.stringify(cart));
-      },
-      loadCart: function () {
-        const saved = localStorage.getItem('wearopia_cart');
-        return saved ? JSON.parse(saved) : {};
-      },
-      saveWishlist: function (wishlist) {
-        localStorage.setItem('wearopia_wishlist', JSON.stringify(wishlist));
-      },
-      loadWishlist: function () {
-        const saved = localStorage.getItem('wearopia_wishlist');
-        return saved ? JSON.parse(saved) : {};
-      },
-      updateCounts: function (cart, wishlist) {
-        const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-        const wishlistCount = Object.keys(wishlist).length;
-        document.getElementById('cartCount').textContent = cartCount;
-        document.getElementById('wishlistCount').textContent = wishlistCount;
-      }
-    };
+    // Replaced inline scripts with global 'window.CartAPI' and 'window.WishlistAPI'
 
-    let cart = StorageManager.loadCart();
-    let wishlist = StorageManager.loadWishlist();
     let currentProduct = null;
     let selectedSize = null;
     let selectedColor = null;
@@ -864,7 +801,7 @@
       const icon = document.getElementById('wishlistIcon');
       const text = document.getElementById('wishlistBtnText');
 
-      if (wishlist[currentProduct.id]) {
+      if (window.WishlistAPI && window.WishlistAPI.isInWishlist(currentProduct.id)) {
         icon.classList.remove('bi-heart');
         icon.classList.add('bi-heart-fill');
         icon.style.color = '#dc3545';
@@ -878,48 +815,34 @@
     }
 
     function toggleWishlist() {
-      if (!currentProduct) return;
+      if (!currentProduct || !window.WishlistAPI) return;
 
-      if (wishlist[currentProduct.id]) {
-        delete wishlist[currentProduct.id];
-        showToast('Removed from wishlist', 'info');
-      } else {
-        wishlist[currentProduct.id] = true;
+      const added = window.WishlistAPI.toggle(currentProduct.id);
+      if (added) {
         showToast('Added to wishlist!', 'success');
+      } else {
+        showToast('Removed from wishlist', 'info');
       }
 
-      StorageManager.saveWishlist(wishlist);
-      StorageManager.updateCounts(cart, wishlist);
       updateWishlistButton();
     }
 
    function addToCart() {
-  if (!currentProduct) return;
-
-  // Load existing cart and product data
-  let cart = StorageManager.loadCart();
-  let allProducts = JSON.parse(localStorage.getItem("wearopia_products")) || {};
-
-  // Save/update the product details in the master product list
-  allProducts[currentProduct.id] = {
-    id: currentProduct.id,
-    name: currentProduct.name,
-    price: currentProduct.price,
-    image: currentProduct.image,
-    color: selectedColor,
-    size: selectedSize
-  };
-
-  // Add or increase quantity
-  cart[currentProduct.id] = (cart[currentProduct.id] || 0) + 1;
-
-  // Save everything back
-  localStorage.setItem("wearopia_products", JSON.stringify(allProducts));
-  StorageManager.saveCart(cart);
-  StorageManager.updateCounts(cart, wishlist);
-
-  showToast('Product added to cart successfully!', 'success');
-}
+     if (!currentProduct || !window.CartAPI) return;
+   
+     const metadata = {
+       id: currentProduct.id,
+       name: currentProduct.name,
+       price: currentProduct.price,
+       image: currentProduct.image,
+       color: selectedColor,
+       size: selectedSize
+     };
+   
+     window.CartAPI.add(currentProduct.id, 1, metadata);
+   
+     showToast('Product added to cart successfully!', 'success');
+   }
 
     function showToast(message, type = 'success') {
       const toastContainer = document.getElementById('toastContainer');
@@ -981,7 +904,7 @@
     
     document.addEventListener('DOMContentLoaded', function () {
       loadProductDetails();
-      StorageManager.updateCounts(cart, wishlist);
+      if (window.NavbarComponent) window.NavbarComponent.updateCounts();
     });
   </script>
 </body>
